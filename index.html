@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f3a5f">
+<title>차계부</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+:root{--bg:#f3f5f8;--card:#fff;--ink:#1c2330;--sub:#6b7484;--line:#e3e7ee;--pri:#1f3a5f;--acc:#2f7cf6;--plan:#e08a00;--bad:#d64545;}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,"Noto Sans KR","Malgun Gothic",sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--pri);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 10px}
+header .car{font-size:17px;font-weight:700}
+header .odo{font-size:13px;opacity:.85}
+main{padding:12px 12px 96px}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;background:none;padding:9px 0 8px;font-size:12px;color:var(--sub)}
+nav button b{display:block;font-size:19px;line-height:1.2}
+nav button.on{color:var(--acc);font-weight:700}
+.fab{position:fixed;right:18px;bottom:calc(74px + env(safe-area-inset-bottom));z-index:6;width:56px;height:56px;border-radius:50%;border:0;background:var(--acc);color:#fff;font-size:30px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.card{background:var(--card);border-radius:12px;padding:12px 14px;margin-bottom:10px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.yearhead{display:flex;justify-content:space-between;align-items:baseline;margin:16px 4px 8px}
+.yearhead h2{margin:0;font-size:18px}
+.yearhead span{color:var(--sub);font-size:13px}
+.rec{display:flex;gap:10px;padding:11px 12px;background:var(--card);border-radius:10px;margin-bottom:6px}
+.rec .d{width:58px;flex:none;color:var(--sub);font-size:12px}
+.rec .m{flex:1;min-width:0}
+.rec .t{font-weight:600;white-space:pre-line}
+.rec .s{color:var(--sub);font-size:12px;margin-top:2px;white-space:pre-line}
+.rec .a{flex:none;text-align:right;font-weight:700}
+.rec.plan{border-left:4px solid var(--plan)}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:9px;background:#eef2f8;color:var(--pri);margin-right:4px}
+.tag.plan{background:#fff1dc;color:#a76400}
+.filters{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.chip{flex:none;border:1px solid var(--line);background:#fff;border-radius:16px;padding:5px 12px;font-size:13px;color:var(--sub)}
+.chip.on{background:var(--pri);border-color:var(--pri);color:#fff}
+input,select,textarea{width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+textarea{min-height:64px;resize:vertical}
+label{display:block;font-size:12px;color:var(--sub);margin:10px 0 4px}
+.row2{display:flex;gap:8px}.row2>div{flex:1;min-width:0}
+.btn{display:inline-block;border:0;border-radius:8px;padding:11px 16px;font:inherit;font-weight:600;background:var(--acc);color:#fff}
+.btn.gray{background:#e8ecf2;color:var(--ink)}.btn.red{background:#fde8e8;color:var(--bad)}.btn.wide{width:100%;margin-top:8px}
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:10;display:flex;align-items:flex-end}
+.sheet{background:#fff;width:100%;max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+.sheet h3{margin:0 0 4px}
+.muted{color:var(--sub);font-size:13px}
+.bar{height:8px;background:#e8ecf2;border-radius:4px;overflow:hidden;margin-top:4px}.bar i{display:block;height:100%;background:var(--acc)}
+.statline{display:flex;justify-content:space-between;margin-top:8px;font-size:14px}
+.left{font-weight:700}.left.soon{color:var(--plan)}.left.over{color:var(--bad)}
+.empty{text-align:center;color:var(--sub);padding:40px 0}
+.toast{position:fixed;left:50%;bottom:140px;transform:translateX(-50%);background:rgba(20,25,35,.9);color:#fff;padding:9px 16px;border-radius:20px;z-index:20;font-size:14px}
+.search{margin-bottom:8px}
+</style>
+</head>
+<body>
+<header><div class="car" id="carName">차계부</div><div class="odo" id="odo"></div></header>
+<main id="main"></main>
+<button class="fab" id="fab" aria-label="추가">+</button>
+<nav id="nav">
+  <button data-tab="list"><b>📒</b>기록</button>
+  <button data-tab="plan"><b>🔧</b>예정</button>
+  <button data-tab="stat"><b>📊</b>통계</button>
+  <button data-tab="memo"><b>📌</b>메모</button>
+  <button data-tab="set"><b>⚙️</b>설정</button>
+</nav>
+<script src="xlsx.full.min.js"></script>
+<script>
+"use strict";
+const KEY = "carbook_v1";
+const CATS = ["유지관리","주유","세차","보험","자동차검사","구매","주차·통행","기타"];
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const won = n => (n == null || n === "" ? "" : Number(n).toLocaleString("ko-KR") + "원");
+const kmf = n => (n == null || n === "" ? "" : Number(n).toLocaleString("ko-KR") + "km");
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const today = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); };
+
+let db = load();
+let tab = "list", catFilter = "", q = "";
+
+function load() {
+  try { const v = JSON.parse(localStorage.getItem(KEY)); if (v && v.recs) return v; } catch (e) {}
+  return { car: { name: "", plate: "" }, odo: null, recs: [], memos: [] };
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(db)); }
+function toast(t) { const el = document.createElement("div"); el.className = "toast"; el.textContent = t; document.body.appendChild(el); setTimeout(() => el.remove(), 2200); }
+
+// 현재 주행거리 = 직접 넣은 값과 완료 기록 중 가장 큰 km
+function curKm() {
+  let m = Number(db.odo) || 0;
+  db.recs.forEach(r => { if (r.status === "done" && r.km) m = Math.max(m, Number(r.km)); });
+  return m || null;
+}
+function recYear(r) { return r.year || (r.date ? Number(r.date.slice(0, 4)) : null); }
+function dateLabel(r) {
+  if (r.dateText) return r.dateText;
+  if (!r.date) return "";
+  const p = r.date.split("-");
+  return p.length === 3 ? Number(p[1]) + "/" + Number(p[2]) : Number(p[1]) + "월";
+}
+function sortRecs(a) {
+  return a.slice().sort((x, y) => (recYear(y) || 0) - (recYear(x) || 0) || (y.date || "").localeCompare(x.date || "") || (y.km || 0) - (x.km || 0) || (y.ord || 0) - (x.ord || 0));
+}
+
+function header() {
+  $("#carName").textContent = (db.car.name || "내 차") + (db.car.plate ? "  " + db.car.plate : "");
+  const k = curKm();
+  $("#odo").textContent = k ? "현재 주행거리 " + kmf(k) : "주행거리를 기록하면 여기에 보입니다";
+}
+
+function render() {
+  header();
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
+  $("#fab").style.display = (tab === "list" || tab === "plan" || tab === "memo") ? "" : "none";
+  const m = $("#main");
+  if (tab === "list") m.innerHTML = viewList();
+  else if (tab === "plan") m.innerHTML = viewPlan();
+  else if (tab === "stat") m.innerHTML = viewStat();
+  else if (tab === "memo") m.innerHTML = viewMemo();
+  else m.innerHTML = viewSet();
+  const s = $("#q"); if (s) { s.value = q; s.oninput = () => { q = s.value; const pos = s.selectionStart; render(); const n = $("#q"); n.focus(); n.setSelectionRange(pos, pos); }; }
+}
+
+function recRow(r) {
+  const sub = [r.cat, r.pay, r.km ? kmf(r.km) : "", r.shop].filter(Boolean).map(esc).join(" · ");
+  return `<div class="rec ${r.status === "plan" ? "plan" : ""}" data-rec="${r.id}">
+    <div class="d">${esc(dateLabel(r))}</div>
+    <div class="m"><div class="t">${esc(r.item)}</div>${sub ? `<div class="s">${sub}</div>` : ""}${r.note ? `<div class="s">📝 ${esc(r.note)}</div>` : ""}</div>
+    <div class="a">${r.amount ? won(r.amount) : ""}${r.status === "plan" ? `<div><span class="tag plan">예정</span></div>` : ""}</div></div>`;
+}
+
+function viewList() {
+  let recs = db.recs.filter(r => r.status === "done");
+  if (catFilter) recs = recs.filter(r => r.cat === catFilter);
+  if (q) { const k = q.toLowerCase(); recs = recs.filter(r => [r.item, r.cat, r.pay, r.shop, r.note].join(" ").toLowerCase().includes(k)); }
+  const cats = Array.from(new Set(db.recs.map(r => r.cat).filter(Boolean)));
+  let h = `<input id="q" class="search" placeholder="🔍 항목 · 정비소 · 메모 검색">
+    <div class="filters"><button class="chip ${catFilter ? "" : "on"}" data-cat="">전체</button>${cats.map(c => `<button class="chip ${c === catFilter ? "on" : ""}" data-cat="${esc(c)}">${esc(c)}</button>`).join("")}</div>`;
+  if (!db.recs.length) return h + `<div class="empty">아직 기록이 없습니다.<br><br><button class="btn" data-go="set">엑셀에서 가져오기</button></div>`;
+  const byY = {};
+  sortRecs(recs).forEach(r => { const y = recYear(r) || "연도 없음"; (byY[y] = byY[y] || []).push(r); });
+  const years = Object.keys(byY).sort((a, b) => (Number(b) || 0) - (Number(a) || 0));
+  if (!years.length) h += `<div class="empty">조건에 맞는 기록이 없습니다.</div>`;
+  years.forEach(y => {
+    const sum = byY[y].reduce((s, r) => s + (Number(r.amount) || 0), 0);
+    h += `<div class="yearhead"><h2>${esc(y)}${Number(y) ? "년" : ""}</h2><span>${byY[y].length}건 · ${won(sum)}</span></div>` + byY[y].map(recRow).join("");
+  });
+  return h;
+}
+
+function viewPlan() {
+  const k = curKm();
+  const plans = db.recs.filter(r => r.status === "plan").sort((a, b) => (a.km || 9e9) - (b.km || 9e9) || (a.date || "").localeCompare(b.date || ""));
+  let h = `<div class="card"><div class="muted">현재 주행거리</div><div class="row2" style="margin-top:6px"><div><input id="odoIn" type="number" inputmode="numeric" placeholder="예: 135000" value="${esc(k || "")}"></div><div style="flex:none"><button class="btn" id="odoSave">저장</button></div></div>
+    <div class="muted" style="margin-top:6px">예정 항목의 '남은 거리'는 이 값으로 계산합니다.</div></div>`;
+  if (!plans.length) return h + `<div class="empty">예정된 정비가 없습니다.<br>+ 버튼으로 다음 정비를 넣어 두세요.</div>`;
+  const total = plans.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+  h += `<div class="yearhead"><h2>예정 정비</h2><span>${plans.length}건 · 예상 ${won(total)}</span></div>`;
+  plans.forEach(r => {
+    let left = "";
+    if (r.km && k) {
+      const d = r.km - k;
+      left = d < 0 ? `<span class="left over">${kmf(-d)} 지남</span>` : `<span class="left ${d <= 3000 ? "soon" : ""}">${kmf(d)} 남음</span>`;
+    }
+    h += `<div class="rec plan" data-rec="${r.id}"><div class="d">${esc(dateLabel(r))}</div>
+      <div class="m"><div class="t">${esc(r.item)}</div><div class="s">${[r.km ? kmf(r.km) + " 때" : "", r.shop].filter(Boolean).map(esc).join(" · ")}</div>${r.note ? `<div class="s">📝 ${esc(r.note)}</div>` : ""}</div>
+      <div class="a">${r.amount ? won(r.amount) : ""}<div>${left}</div></div></div>`;
+  });
+  return h;
+}
+
+function viewStat() {
+  const done = db.recs.filter(r => r.status === "done");
+  if (!done.length) return `<div class="empty">통계를 낼 기록이 없습니다.</div>`;
+  const byY = {}, byC = {}, byShop = {};
+  done.forEach(r => {
+    const a = Number(r.amount) || 0, y = recYear(r) || "?";
+    byY[y] = (byY[y] || 0) + a;
+    byC[r.cat || "미분류"] = (byC[r.cat || "미분류"] || 0) + a;
+    if (r.shop) { const s = r.shop.split("\n")[0].trim(); byShop[s] = (byShop[s] || 0) + 1; }
+  });
+  const total = Object.values(byY).reduce((s, v) => s + v, 0);
+  const bars = (obj, fmt) => { const mx = Math.max.apply(null, Object.values(obj).concat([1])); return Object.entries(obj).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div class="statline"><span>${esc(k)}</span><b>${fmt(v)}</b></div><div class="bar"><i style="width:${(v / mx * 100).toFixed(1)}%"></i></div>`).join(""); };
+  // 주행거리: 완료 기록 중 km 가장 작은 것 ~ 큰 것
+  const kms = done.filter(r => r.km).map(r => Number(r.km));
+  const driven = kms.length > 1 ? Math.max.apply(null, kms) - Math.min.apply(null, kms) : 0;
+  const maint = done.filter(r => r.cat !== "구매").reduce((s, r) => s + (Number(r.amount) || 0), 0);
+  let h = `<div class="card"><div class="muted">총 지출 (완료 기록)</div><div style="font-size:24px;font-weight:800">${won(total)}</div>
+    ${driven ? `<div class="muted" style="margin-top:6px">기록 구간 주행 ${kmf(driven)} · 구매 제외 km당 ${won(Math.round(maint / driven))}</div>` : ""}</div>`;
+  h += `<div class="card"><b>연도별</b>${bars(byY, won)}</div>`;
+  h += `<div class="card"><b>분류별</b>${bars(byC, won)}</div>`;
+  if (Object.keys(byShop).length) h += `<div class="card"><b>자주 간 곳 (방문 건수)</b>${bars(byShop, v => v + "건")}</div>`;
+  return h;
+}
+
+function viewMemo() {
+  const kinds = [["참고", "정비 참고"], ["업체", "업체 · 연락처"]];
+  let h = "";
+  kinds.forEach(([k, title]) => {
+    const list = db.memos.filter(m => m.kind === k);
+    h += `<div class="yearhead"><h2>${title}</h2><span>${list.length}건</span></div>`;
+    if (!list.length) h += `<div class="muted" style="margin:0 4px 8px">없음</div>`;
+    list.forEach(m => {
+      h += `<div class="rec" data-memo="${m.id}"><div class="m"><div class="t">${m.tag ? `<span class="tag">${esc(m.tag)}</span>` : ""}${esc(m.title)}</div>
+        ${[m.place, m.km ? kmf(m.km) + " 때" : ""].filter(Boolean).length ? `<div class="s">${[m.place, m.km ? kmf(m.km) + " 때" : ""].filter(Boolean).map(esc).join(" · ")}</div>` : ""}
+        ${m.text ? `<div class="s">${linkPhone(esc(m.text))}</div>` : ""}</div><div class="a">${m.amount ? won(m.amount) : ""}</div></div>`;
+    });
+  });
+  return h;
+}
+const linkPhone = s => s.replace(/(0\d{1,2}-\d{3,4}-\d{4})/g, '<a href="tel:$1" onclick="event.stopPropagation()">$1</a>');
+
+function viewSet() {
+  return `<div class="card"><b>차량 정보</b>
+    <div class="row2"><div><label>차 이름</label><input id="carN" value="${esc(db.car.name)}" placeholder="예: CT200"></div><div><label>차량번호</label><input id="carP" value="${esc(db.car.plate)}"></div></div>
+    <button class="btn wide" id="carSave">저장</button></div>
+  <div class="card"><b>엑셀</b><div class="muted">지금까지 쓰던 차계부 엑셀(.xlsx)을 고르면 기록 · 예정 · 메모로 나눠서 넣습니다. 지금 있는 자료는 <b>바뀝니다</b>.</div>
+    <input type="file" id="xin" accept=".xlsx,.xls" style="margin-top:8px">
+    <button class="btn wide gray" id="xout">엑셀로 내보내기 (백업)</button>
+    <div class="muted" style="margin-top:6px">내보낸 파일을 다시 가져올 수 있습니다. 가끔 내보내서 구글 드라이브 등에 보관하세요.</div></div>
+  <div class="card"><b>자료</b><div class="muted">기록 ${db.recs.length}건 · 메모 ${db.memos.length}건 · 자료는 이 휴대폰 안에만 저장됩니다.</div>
+    <button class="btn wide red" id="wipe">모든 자료 지우기</button></div>`;
+}
+
+// ---------- 입력 창 ----------
+function openSheet(html, bind) {
+  const bg = document.createElement("div"); bg.className = "sheet-bg";
+  bg.innerHTML = `<div class="sheet">${html}</div>`;
+  bg.addEventListener("click", e => { if (e.target === bg) bg.remove(); });
+  document.body.appendChild(bg); bind(bg, () => bg.remove());
+}
+function dl(id, vals) { return `<datalist id="${id}">${Array.from(new Set(vals.filter(Boolean))).map(v => `<option value="${esc(v)}">`).join("")}</datalist>`; }
+
+function editRec(r, asPlan) {
+  const isNew = !r;
+  r = r || { id: uid(), status: asPlan ? "plan" : "done", date: asPlan ? "" : today(), km: asPlan ? null : curKm() };
+  const cats = Array.from(new Set(CATS.concat(db.recs.map(x => x.cat).filter(Boolean))));
+  const dateVal = /^\d{4}-\d{2}-\d{2}$/.test(r.date || "") ? r.date : "";
+  openSheet(`<h3>${isNew ? (r.status === "plan" ? "예정 추가" : "기록 추가") : "수정"}</h3>
+    ${r.dateText ? `<div class="muted">엑셀 날짜: ${esc(r.dateText)}</div>` : ""}
+    <div class="row2"><div><label>날짜</label><input type="date" id="f_date" value="${esc(dateVal)}"></div>
+      <div><label>상태</label><select id="f_status"><option value="done">완료</option><option value="plan">예정</option></select></div></div>
+    <label>항목</label><textarea id="f_item" rows="2" placeholder="예: 엔진오일 교환">${esc(r.item || "")}</textarea>
+    <div class="row2"><div><label>분류</label><input id="f_cat" list="dl_cat" value="${esc(r.cat || "")}"></div>
+      <div><label>카드/현금</label><input id="f_pay" list="dl_pay" value="${esc(r.pay || "")}"></div></div>
+    <div class="row2"><div><label>금액(원)</label><input id="f_amount" type="number" inputmode="numeric" value="${esc(r.amount == null ? "" : r.amount)}"></div>
+      <div><label>주행거리(km)</label><input id="f_km" type="number" inputmode="numeric" value="${esc(r.km == null ? "" : r.km)}"></div></div>
+    <div class="row2"><div><label>다음 교체 주기(km)</label><input id="f_next" type="number" inputmode="numeric" value="${esc(r.nextKm == null ? "" : r.nextKm)}"></div>
+      <div><label>정비소/교체점</label><input id="f_shop" list="dl_shop" value="${esc((r.shop || "").split("\n")[0])}"></div></div>
+    ${(r.shop || "").includes("\n") ? `<label>정비소 메모</label><textarea id="f_shop2">${esc(r.shop.split("\n").slice(1).join("\n"))}</textarea>` : ""}
+    <label>기타 메모</label><textarea id="f_note">${esc(r.note || "")}</textarea>
+    <label id="f_mk_l" style="display:none"><input type="checkbox" id="f_mk" style="width:auto"> 다음 교체 예정도 같이 만들기 (주행거리 + 주기)</label>
+    <button class="btn wide" id="f_save">저장</button>
+    ${r.status === "plan" && !isNew ? `<button class="btn wide gray" id="f_done">✅ 오늘 완료로 바꾸기</button>` : ""}
+    ${isNew ? "" : `<button class="btn wide red" id="f_del">삭제</button>`}
+    ${dl("dl_cat", cats)}${dl("dl_pay", db.recs.map(x => x.pay))}${dl("dl_shop", db.recs.map(x => (x.shop || "").split("\n")[0]))}`,
+  (el, close) => {
+    el.querySelector("#f_status").value = r.status;
+    const nx = el.querySelector("#f_next"), mkl = el.querySelector("#f_mk_l");
+    const tog = () => { mkl.style.display = nx.value && el.querySelector("#f_status").value === "done" ? "" : "none"; };
+    nx.oninput = tog; el.querySelector("#f_status").onchange = tog; tog();
+    const num = id => { const v = el.querySelector(id).value; return v === "" ? null : Number(v); };
+    const collect = () => {
+      const d = el.querySelector("#f_date").value;
+      const o = Object.assign({}, r, {
+        status: el.querySelector("#f_status").value,
+        item: el.querySelector("#f_item").value.trim(),
+        cat: el.querySelector("#f_cat").value.trim(), pay: el.querySelector("#f_pay").value.trim(),
+        amount: num("#f_amount"), km: num("#f_km"), nextKm: num("#f_next"),
+        shop: [el.querySelector("#f_shop").value.trim(), el.querySelector("#f_shop2") ? el.querySelector("#f_shop2").value.trim() : ""].filter(Boolean).join("\n"),
+        note: el.querySelector("#f_note").value.trim()
+      });
+      if (d) { o.date = d; o.dateText = ""; o.year = Number(d.slice(0, 4)); }
+      else if (!dateVal && r.date) { /* 엑셀의 '2월' 같은 날짜는 그대로 */ }
+      else { o.date = ""; o.dateText = ""; }
+      return o;
+    };
+    const put = o => {
+      if (!o.item) { toast("항목을 적어 주세요"); return false; }
+      const i = db.recs.findIndex(x => x.id === o.id);
+      if (i >= 0) db.recs[i] = o; else { o.ord = Date.now(); db.recs.push(o); }
+      return true;
+    };
+    el.querySelector("#f_save").onclick = () => {
+      const o = collect(); if (!put(o)) return;
+      if (o.status === "done" && o.nextKm && o.km && el.querySelector("#f_mk").checked) {
+        db.recs.push({ id: uid(), ord: Date.now() + 1, status: "plan", item: o.item, cat: o.cat, km: o.km + o.nextKm, nextKm: o.nextKm, shop: (o.shop || "").split("\n")[0], amount: o.amount, date: "", year: null });
+        toast(kmf(o.km + o.nextKm) + " 예정도 만들었습니다");
+      }
+      save(); close(); render();
+    };
+    const dn = el.querySelector("#f_done");
+    if (dn) dn.onclick = () => { const o = collect(); o.status = "done"; o.date = today(); o.dateText = ""; o.year = Number(o.date.slice(0, 4)); if (!o.km) o.km = curKm(); if (!put(o)) return; save(); close(); render(); toast("완료로 바꿨습니다 · 금액 · 주행거리를 확인하세요"); };
+    const del = el.querySelector("#f_del");
+    if (del) del.onclick = () => { if (!confirm("이 기록을 지울까요?")) return; db.recs = db.recs.filter(x => x.id !== r.id); save(); close(); render(); };
+  });
+}
+
+function editMemo(m) {
+  const isNew = !m;
+  m = m || { id: uid(), kind: "업체" };
+  openSheet(`<h3>${isNew ? "메모 추가" : "메모 수정"}</h3>
+    <div class="row2"><div><label>종류</label><select id="m_kind"><option>업체</option><option>참고</option></select></div><div><label>태그</label><input id="m_tag" value="${esc(m.tag || "")}" placeholder="예: 대구하체"></div></div>
+    <label>제목</label><input id="m_title" value="${esc(m.title || "")}">
+    <label>장소</label><input id="m_place" value="${esc(m.place || "")}">
+    <div class="row2"><div><label>금액(원)</label><input id="m_amount" type="number" inputmode="numeric" value="${esc(m.amount == null ? "" : m.amount)}"></div><div><label>주행거리(km)</label><input id="m_km" type="number" inputmode="numeric" value="${esc(m.km == null ? "" : m.km)}"></div></div>
+    <label>내용 (전화번호를 적으면 눌러서 걸 수 있음)</label><textarea id="m_text" rows="4">${esc(m.text || "")}</textarea>
+    <button class="btn wide" id="m_save">저장</button>${isNew ? "" : `<button class="btn wide red" id="m_del">삭제</button>`}`,
+  (el, close) => {
+    el.querySelector("#m_kind").value = m.kind;
+    const v = id => el.querySelector(id).value.trim();
+    el.querySelector("#m_save").onclick = () => {
+      const o = Object.assign({}, m, { kind: v("#m_kind"), tag: v("#m_tag"), title: v("#m_title"), place: v("#m_place"), text: v("#m_text"),
+        amount: v("#m_amount") === "" ? null : Number(v("#m_amount")), km: v("#m_km") === "" ? null : Number(v("#m_km")) });
+      if (!o.title) { toast("제목을 적어 주세요"); return; }
+      const i = db.memos.findIndex(x => x.id === o.id); if (i >= 0) db.memos[i] = o; else db.memos.push(o);
+      save(); close(); render();
+    };
+    const del = el.querySelector("#m_del");
+    if (del) del.onclick = () => { if (!confirm("이 메모를 지울까요?")) return; db.memos = db.memos.filter(x => x.id !== m.id); save(); close(); render(); };
+  });
+}
+
+// ---------- 엑셀 가져오기 ----------
+// 시트 모양: 'B열 = 항목' 인 줄이 연도 머리줄(A열 = 연도). 그 아래가 그해 기록. 빈 줄 3개 이상이면 연도 구역 끝.
+// 구역 밖: A열이 비어 있으면 '정비 참고', A열에 글이 있으면 '업체 · 연락처'(A = 태그, B = 이름, C = 장소, H = 내용).
+const HEAD = ["date", "item", "cat", "pay", "amount", "km", "nextKm", "shop", "note"];
+function cellStr(v) { return v == null ? "" : String(v).replace(/\r\n?/g, "\n").trim(); }
+function parseDate(v, year) {
+  // 엑셀 날짜는 일련번호로 받아 직접 바꿈 (Date 로 받으면 시간대 때문에 하루가 밀림)
+  if (typeof v === "number" && v > 20000 && v < 80000) { const p = XLSX.SSF.parse_date_code(v); return { date: p.y + "-" + String(p.m).padStart(2, "0") + "-" + String(p.d).padStart(2, "0"), text: "" }; }
+  const s = cellStr(v); if (!s) return null;
+  let m = s.match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})/);
+  if (m) return { date: m[1] + "-" + m[2].padStart(2, "0") + "-" + m[3].padStart(2, "0"), text: "" };
+  m = s.match(/^(\d{1,2})\s*월\s*(\d{1,2})\s*일/);
+  if (m && year) return { date: year + "-" + m[1].padStart(2, "0") + "-" + m[2].padStart(2, "0"), text: "" };
+  m = s.match(/^(\d{1,2})\s*월/);
+  if (m && year) return { date: year + "-" + m[1].padStart(2, "0"), text: s };
+  return { date: "", text: s };
+}
+function numOrNull(v) { if (v == null || v === "") return null; const n = Number(String(v).replace(/[,원\s]/g, "")); return isNaN(n) ? null : n; }
+
+function importBook(wb) {
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null, blankrows: true });
+  const nowY = new Date().getFullYear();
+  const recs = [], memos = [];
+  let year = null, blank = 0, prev = null, ord = 0;
+  rows.forEach(row => {
+    row = HEAD.map((_, i) => row[i] == null ? null : row[i]);
+    const empty = row.every(c => c == null || cellStr(c) === "");
+    if (empty) { if (++blank >= 3) { year = null; prev = null; } return; }
+    blank = 0;
+    if (cellStr(row[1]) === "항목") { year = numOrNull(row[0]); prev = null; return; }
+    const item = cellStr(row[1]);
+    if (year) {
+      if (!item) { if (row[4] != null && row.filter(c => c != null).length === 1) { year = null; prev = null; } return; } // 합계 줄 → 구역 끝
+      const km = numOrNull(row[5]);
+      let pd = parseDate(row[0], year);
+      // 날짜 칸이 비었으면 바로 위 줄과 같은 날(주행거리가 같거나 비었을 때만)
+      let cat = cellStr(row[2]);
+      if (!pd && prev && (km == null || km === prev.km)) { pd = { date: prev.date, text: prev.dateText }; if (!cat) cat = prev.cat; }
+      const r = { id: uid(), ord: ++ord, year: year, date: pd ? pd.date : "", dateText: pd ? pd.text : "",
+        item: item, cat: cat, pay: cellStr(row[3]) === "-" ? "" : cellStr(row[3]), amount: numOrNull(row[4]), km: km,
+        nextKm: numOrNull(row[6]), shop: cellStr(row[7]), note: cellStr(row[8]),
+        status: year > nowY ? "plan" : "done" };
+      recs.push(r); prev = r;
+    } else {
+      if (!item && !cellStr(row[0])) return;
+      const tag = cellStr(row[0]);
+      memos.push({ id: uid(), kind: tag ? "업체" : "참고", tag: tag, title: item || tag, place: cellStr(row[2]),
+        amount: numOrNull(row[4]), km: numOrNull(row[5]), text: [cellStr(row[3]), cellStr(row[7]), cellStr(row[8])].filter(Boolean).join("\n") });
+    }
+  });
+  const sn = wb.SheetNames[0] || "";
+  const pm = sn.match(/(\d{2,3}\s*[가-힣]\s*\d{4})/);
+  return { car: { name: pm ? sn.replace(pm[1], "").trim() : sn, plate: pm ? pm[1] : "" }, recs, memos };
+}
+
+function exportBook() {
+  const aoa = [[]];
+  const H = ["항목", "분류", "카드/현금", "금액", "키로수\n(km)", "다음교체주기\n(km)", "교체점", "기타"];
+  const byY = {};
+  db.recs.forEach(r => { const y = r.year || recYear(r) || new Date().getFullYear(); (byY[y] = byY[y] || []).push(r); });
+  Object.keys(byY).sort().forEach(y => {
+    aoa.push([Number(y)].concat(H));
+    const list = byY[y].slice().sort((a, b) => (a.status === "plan") - (b.status === "plan") || (a.date || "~").localeCompare(b.date || "~") || (a.ord || 0) - (b.ord || 0));
+    list.forEach(r => {
+      // 예정인데 그해가 지났으면 상태를 잃지 않게 메모에 남김
+      const note = r.status === "plan" && Number(y) <= new Date().getFullYear() ? ["[예정]", r.note].filter(Boolean).join(" ") : r.note;
+      const d = r.dateText || r.date || null;
+      aoa.push([d, r.item, r.cat, r.pay, r.amount, r.km, r.nextKm, r.shop, note]);
+    });
+    aoa.push([null, null, null, null, list.filter(r => r.status === "done").reduce((s, r) => s + (Number(r.amount) || 0), 0)]);
+    aoa.push([], [], []);
+  });
+  db.memos.filter(m => m.kind === "참고").forEach(m => aoa.push([null, m.title, m.place, null, m.amount, m.km, null, m.text]));
+  aoa.push([], [], []);
+  db.memos.filter(m => m.kind === "업체").forEach(m => aoa.push([m.tag || "업체", m.title, m.place, null, m.amount, m.km, null, m.text]));
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws["!cols"] = [12, 28, 10, 12, 12, 10, 10, 26, 26].map(w => ({ wch: w }));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, ((db.car.name || "차계부") + " " + (db.car.plate || "")).trim().slice(0, 31));
+  XLSX.writeFile(wb, "차계부_" + today() + ".xlsx");
+}
+
+// ---------- 이벤트 ----------
+$("#nav").onclick = e => { const b = e.target.closest("button"); if (b) { tab = b.dataset.tab; window.scrollTo(0, 0); render(); } };
+$("#fab").onclick = () => { if (tab === "memo") editMemo(null); else editRec(null, tab === "plan"); };
+$("#main").addEventListener("click", e => {
+  const c = e.target.closest("[data-cat]"); if (c) { catFilter = c.dataset.cat; render(); return; }
+  const g = e.target.closest("[data-go]"); if (g) { tab = g.dataset.go; render(); return; }
+  const r = e.target.closest("[data-rec]"); if (r) { editRec(db.recs.find(x => x.id === r.dataset.rec)); return; }
+  const m = e.target.closest("[data-memo]"); if (m) { editMemo(db.memos.find(x => x.id === m.dataset.memo)); return; }
+  if (e.target.id === "odoSave") { const v = $("#odoIn").value; db.odo = v === "" ? null : Number(v); save(); render(); toast("저장했습니다"); }
+  if (e.target.id === "carSave") { db.car = { name: $("#carN").value.trim(), plate: $("#carP").value.trim() }; save(); render(); toast("저장했습니다"); }
+  if (e.target.id === "xout") exportBook();
+  if (e.target.id === "wipe" && confirm("기록 · 메모를 모두 지울까요? 되돌릴 수 없습니다. (먼저 엑셀로 내보내기를 권합니다)")) { db = { car: { name: "", plate: "" }, odo: null, recs: [], memos: [] }; save(); render(); }
+});
+$("#main").addEventListener("change", e => {
+  if (e.target.id !== "xin" || !e.target.files[0]) return;
+  const f = e.target.files[0];
+  f.arrayBuffer().then(buf => {
+    const got = importBook(XLSX.read(buf, { type: "array" }));
+    if (!got.recs.length && !got.memos.length) { toast("읽을 기록을 찾지 못했습니다"); return; }
+    const plans = got.recs.filter(r => r.status === "plan").length;
+    if (db.recs.length && !confirm(`지금 자료(기록 ${db.recs.length}건)를 지우고 엑셀 자료로 바꿀까요?`)) return;
+    db = { car: got.car, odo: null, recs: got.recs, memos: got.memos }; save();
+    tab = "list"; render();
+    toast(`기록 ${got.recs.length - plans}건 · 예정 ${plans}건 · 메모 ${got.memos.length}건을 가져왔습니다`);
+  }).catch(err => toast("엑셀을 읽지 못했습니다: " + err.message));
+});
+
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js");
+render();
+</script>
+</body>
+</html>
